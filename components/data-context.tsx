@@ -120,7 +120,7 @@ function useDataValue() {
     };
   }, []);
   useEffect(() => {
-    if (!scopeReady) return;
+    if (!scopeReady || replica) return;
     const url = new URL(location.href);
     url.searchParams.set("campus", campus);
     url.searchParams.set("year", academicYearId);
@@ -132,7 +132,7 @@ function useDataValue() {
         JSON.stringify({ campus, year: academicYearId }),
       );
     } catch {}
-  }, [campus, academicYearId, weekStart, scopeReady]);
+  }, [campus, academicYearId, weekStart, scopeReady, replica]);
   const derived = useMemo(() => {
     try {
       const all = resolveDisplayOccurrences(
