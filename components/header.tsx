@@ -55,7 +55,7 @@ export function Header({
             role="status"
             className={`badge ${c.canWrite ? "bg-emerald-50 text-emerald-800" : "bg-amber-50 text-amber-900"}`}
           >
-            {c.backendStatus === "Connected"
+            {c.replicaActive ? "Local replica · read only" : c.backendStatus === "Connected"
               ? "Shared data connected"
               : c.backendStatus === "Syncing"
                 ? "Saving"
@@ -121,6 +121,7 @@ export function Header({
           Refresh
         </button>
       </div>
+      {c.replicaActive && <div className="flex flex-wrap items-center justify-between gap-2 border-t border-amber-200 bg-amber-50 px-4 py-2 text-xs text-amber-900"><span>Source replica · {c.rawData.demoReplica?.rowCount.toLocaleString()} records · pseudonymised · student allocations unavailable · capacity/availability illustrative. Not shared.</span><button className="font-bold underline" onClick={c.exitReplica}>Return to shared demo</button></div>}
       {c.error && (
         <div
           role="status"
