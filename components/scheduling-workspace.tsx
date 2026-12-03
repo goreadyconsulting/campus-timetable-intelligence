@@ -6,7 +6,7 @@ import { useCampusData } from "./data-context";
 import { ScopedChange } from "./scoped-change";
 import { datePlus, days, monday, toUtc } from "@/lib/academic";
 import { minutes } from "@/lib/constraints";
-import { resolveOccurrences } from "@/lib/recurrence";
+import { resolveDisplayOccurrences } from "@/lib/demo-replica";
 import { seriesOccurrences } from "@/lib/change-review";
 import { ResourceScheduleIndex, resourcesOf, resourceKey, type ResourceRef } from "@/lib/resource-schedule-index";
 import { createCandidateEngine, conflictKind, resourceTimelines, timeLabel, type Candidate } from "@/lib/scheduling-workspace";
@@ -20,17 +20,18 @@ export function SchedulingWorkspace(){
   const [weeks,setWeeks]=useState<number[]>([]),[chosen,setChosen]=useState<Candidate|null>(null);
   const [review,setReview]=useState<Candidate|null>(null),[student,setStudent]=useState(""),[showGrid,setShowGrid]=useState(false);
   const [dayOffset,setDayOffset]=useState(0);
+  const [step,setStep]=useState(30);
   const clashes=useMemo(()=>{
     const map=new Map<string,typeof c.data.conflicts>();
     for(const x of c.data.conflicts)for(const id of x.occurrenceIds||[]){const a=map.get(id)||[];a.push(x);map.set(id,a);}
     return map;
   },[c.data.conflicts]);
   const queue=useMemo(()=>c.data.sessions.filter(s=>(!clashOnly||clashes.has(s.id))&&
-    [s.moduleName,s.moduleCode,s.room,s.lecturer,s.course,s.campus].join(" ").toLowerCase().includes(query.trim().toLowerCase())),
+    [s.moduleName,s.moduleCode,s.room,s.lecturer,s.course,s.campus,s.sourceActivityId,s.sourceActivityType,s.group].join(" ").toLowerCase().includes(query.trim().toLowerCase())),
     [c.data.sessions,query,clashOnly,clashes]);
   const selected=queue.find(s=>s.id===selectedId)||queue[0];
   useEffect(()=>{setWeeks(selected?.teachingWeek?[selected.teachingWeek]:[]);setChosen(null);setStudent("");setShowGrid(false);setDayOffset(0);},[selected?.id]);
-  const pattern=useMemo(()=>selected?seriesOccurrences(d,selected.seriesId!).filter(s=>s.status!=="Cancelled"&&(selected.id.includes("+")?s.id===selected.id:!s.id.includes("+"))):[],[d,selected?.seriesId,selected?.id]);
+  const pattern=useMemo(()=>selected?(d.demoReplica?d.sessions.filter(s=>s.seriesId===selected.seriesId):seriesOccurrences(d,selected.seriesId!)).filter(s=>s.status!=="Cancelled"&&(selected.id.includes("+")?s.id===selected.id:!s.id.includes("+"))):[],[d,selected?.seriesId,selected?.id]);
   const currentWeeks=weeks.filter(w=>pattern.some(s=>s.teachingWeek===w));
   const targetWeeks=currentWeeks.length?currentWeeks:selected?.teachingWeek?[selected.teachingWeek]:[];
   useEffect(()=>{setChosen(null);setReview(null);},[d.dataRevision]);
@@ -39,7 +40,7 @@ export function SchedulingWorkspace(){
   const campus=d.campuses?.find(x=>x.id===selected?.campusId);
   const open=minutes(campus?.openingTime||"08:00"),close=minutes(campus?.closingTime||"20:00");
   const bounds=useMemo(()=>({start:Date.parse(toUtc(selectedDay,timeLabel(open),zone)),end:Date.parse(toUtc(selectedDay,timeLabel(close),zone))}),[selectedDay,open,close,zone]);
-  const index=useMemo(()=>{try{return new ResourceScheduleIndex(resolveOccurrences(d,datePlus(selectedDay,-1),datePlus(selectedDay,1)));}catch{return null;}},[d,selectedDay]);
+  const index=useMemo(()=>{try{return new ResourceScheduleIndex(resolveDisplayOccurrences(d,datePlus(selectedDay,-1),datePlus(selectedDay,1)));}catch{return null;}},[d,selectedDay]);
   const pinned=useMemo(()=>selected?resourcesOf(selected).filter(r=>r.kind!=="Student"||r.id===(student||selected.studentIds?.[0])):[],[selected,student]);
   const timelines=index?resourceTimelines(index,pinned,bounds.start,bounds.end):[];
   const studentClashes=selected?(clashes.get(selected.id)||[]).filter(x=>conflictKind(x.type)==="student"): [];
@@ -53,11 +54,11 @@ export function SchedulingWorkspace(){
     const grid:Candidate[][]=[];
     for(let day=1;day<=7;day++){
       const line:Candidate[]=[];
-      for(let m=open;m+engine.value.duration<=close;m+=60)line.push(engine.value.evaluate(day,timeLabel(m)));
+      for(let m=open;m+engine.value.duration<=close;m+=step)line.push(engine.value.evaluate(day,timeLabel(m)));
       grid.push(line);
     }
     return grid;
-  },[engine.value,open,close]);
+  },[engine.value,open,close,step]);
   const alternatives=useMemo(()=>slots.flat().filter(s=>s.valid).sort((a,b)=>(b.score||0)-(a.score||0)||a.day-b.day||a.start.localeCompare(b.start)).slice(0,5),[slots]);
   function label(r:ResourceRef){return r.kind==="Room"?d.rooms.find(x=>x.id===r.id)?.room||r.id:r.kind==="Lecturer"?d.lecturers.find(x=>x.id===r.id)?.name||r.id:d.students?.find(x=>x.id===r.id)?.name||r.id;}
   const cellKind=(s:Candidate)=>s.valid?"free":s.error?"other":conflictKind(s.conflicts[0]?.type||"Restriction");
@@ -76,14 +77,14 @@ export function SchedulingWorkspace(){
             {queue.slice(0,300).map(s=><button key={s.id} onClick={()=>setSelectedId(s.id)} aria-pressed={selected?.id===s.id} className={"block w-full rounded-lg border p-3 text-left "+(selected?.id===s.id?"border-teal-600 bg-teal-50 ring-1 ring-teal-600":"border-slate-200 bg-white hover:bg-slate-50")}>
               <div className="flex items-start justify-between gap-2"><strong className="text-xs">{s.moduleName}</strong>{clashes.has(s.id)&&<span className="rounded bg-rose-100 px-1.5 text-[10px] font-bold text-rose-800">{clashes.get(s.id)!.length} issues</span>}</div>
               <p className="mt-1 text-[11px] text-slate-600">{s.day.slice(0,3)} {s.start}–{s.end} · {s.room}</p>
-              <p className="text-[11px] text-slate-500">{s.campus} · {s.enrolled} planned</p>
+              <p className="text-[11px] text-slate-500">{s.campus} · {s.enrolled} planned{s.sourceActivityType?" · "+s.sourceActivityType:""}</p>
             </button>)}
             {queue.length>300&&<p className="p-2 text-xs text-slate-500">Showing first 300. Search to narrow results.</p>}
             {!queue.length&&<p className="p-4 text-xs text-slate-500">No classes match this selection.</p>}
           </div>
         </aside>
         {selected?<div className="min-w-0 space-y-4 p-4">
-          <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-xs font-semibold text-teal-700">{selected.moduleCode} · {selected.campus}</p><h3 className="text-lg font-bold">{selected.moduleName}</h3><p className="text-sm text-slate-500">{selected.date} · {selected.start}–{selected.end} · {selected.enrolled} planned</p></div><button className="btn-secondary" disabled={!c.canWrite} onClick={()=>setReview({day:0,start:selected.start,end:selected.end,patch:{},valid:true,score:null,checkedWeeks:[],blockedWeeks:[],conflicts:[]})}>Edit class</button></div>
+          <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-xs font-semibold text-teal-700">{selected.sourceActivityId||selected.moduleCode} · {selected.campus}{selected.sourceActivityType?" · "+selected.sourceActivityType:""}</p><h3 className="text-lg font-bold">{selected.moduleName}</h3><p className="text-sm text-slate-500">{selected.date} · {selected.start}–{selected.end} · {selected.enrolled} planned</p></div><button className="btn-secondary" disabled={!c.canWrite} onClick={()=>setReview({day:0,start:selected.start,end:selected.end,patch:{},valid:true,score:null,checkedWeeks:[],blockedWeeks:[],conflicts:[]})}>Edit class</button></div>
           <div className="rounded-xl border border-slate-200 p-3">
             <div className="flex flex-wrap items-center justify-between gap-2"><h4 className="text-sm font-bold">Teaching weeks to check</h4><div className="flex gap-3 text-xs font-semibold text-teal-700"><button onClick={()=>{setWeeks(pattern.map(s=>s.teachingWeek!));setChosen(null);}}>All active</button><button onClick={()=>{setWeeks([selected.teachingWeek!]);setChosen(null);}}>This week</button></div></div>
             <div className="mt-2 flex flex-wrap gap-1">{pattern.map(s=><button key={s.id} aria-pressed={targetWeeks.includes(s.teachingWeek!)} title={s.date+" · "+s.start+"–"+s.end+(s.variantId?" · Changed":"")} onClick={()=>{setWeeks(old=>old.includes(s.teachingWeek!)?old.filter(w=>w!==s.teachingWeek):[...old,s.teachingWeek!]);setChosen(null);}} className={"h-8 min-w-8 rounded border px-1.5 text-xs font-semibold "+(targetWeeks.includes(s.teachingWeek!)?"border-teal-700 bg-teal-700 text-white":"border-slate-200 bg-white text-slate-600")}>{s.teachingWeek}{s.variantId?"*":""}</button>)}</div>
@@ -105,7 +106,8 @@ export function SchedulingWorkspace(){
       </div>
     </section>
     {selected&&<section className="enterprise-card p-4">
-      <div className="flex flex-wrap items-start justify-between gap-3"><div><h3 className="font-bold">Find suitable teaching positions</h3><p className="text-xs text-slate-500">Check the complete class duration across {targetWeeks.length} selected weeks. Existing room and staff allocations are retained for each occurrence.</p></div><button className="btn-primary" onClick={()=>{setShowGrid(v=>!v);setChosen(null);}}>{showGrid?"Hide positions":"Evaluate positions"}</button></div>
+      <div className="flex flex-wrap items-start justify-between gap-3"><div><h3 className="font-bold">Find suitable teaching positions</h3><p className="text-xs text-slate-500">Check the complete class duration across {targetWeeks.length} selected weeks. Existing room and staff allocations are retained for each occurrence.</p></div><div className="flex flex-wrap items-center gap-2"><label className="text-xs font-semibold">Start interval <select aria-label="Candidate start interval" className="input ml-1" value={step} onChange={e=>{setStep(Number(e.target.value));setChosen(null);}}>{[5,15,30,60].map(n=><option key={n} value={n}>{n} min</option>)}</select></label><button className="btn-primary" disabled={c.replicaActive} onClick={()=>{setShowGrid(v=>!v);setChosen(null);}}>{showGrid?"Hide positions":"Evaluate positions"}</button></div></div>
+      {c.replicaActive&&<p className="mt-3 text-xs text-amber-800">Candidate suitability checks are disabled for the replica because verified availability and student allocations are missing. Resource overlaps are still visible.</p>}
       {engine.error&&<p className="mt-3 text-sm text-rose-700">{engine.error}</p>}
       {showGrid&&slots.length>0&&<>
         <div className="mt-4 flex flex-wrap gap-2">{Object.entries(kinds).map(([key,name])=><span key={key} className={"rounded border px-2 py-1 text-xs "+tones[key as keyof typeof tones]}>{name}</span>)}</div>

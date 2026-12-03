@@ -26,8 +26,9 @@ import {
   confirmedCacheKey,
   type RuntimeConfig,
 } from "@/lib/backend";
-import { migrateData, resolveOccurrences } from "@/lib/recurrence";
-import { detectOccurrenceConflicts } from "@/lib/constraints";
+import { migrateData } from "@/lib/recurrence";
+import { resolveDisplayOccurrences, displayConflicts } from "@/lib/demo-replica";
+
 import { campusToday, datePlus, monday } from "@/lib/academic";
 import { applyRemotePatch } from "@/lib/supabase-service";
 
@@ -39,9 +40,11 @@ export type BackendStatus =
   | "Unavailable";
 const SCOPE = "cti-timetable-scope";
 function useDataValue() {
-  const [rawData, setData] = useState<AppData>(() =>
+  const [sharedData, setData] = useState<AppData>(() =>
     migrateData(structuredClone(initialData)),
   );
+  const [replica, setReplica] = useState<AppData | null>(null);
+  const rawData = replica || sharedData;
   const [backendConfig, setConfig] = useState<RuntimeConfig>({
     backendEnabled: false,
     appsScriptUrl: "",
@@ -117,7 +120,7 @@ function useDataValue() {
     };
   }, []);
   useEffect(() => {
-    if (!scopeReady) return;
+    if (!scopeReady || replica) return;
     const url = new URL(location.href);
     url.searchParams.set("campus", campus);
     url.searchParams.set("year", academicYearId);
@@ -129,10 +132,10 @@ function useDataValue() {
         JSON.stringify({ campus, year: academicYearId }),
       );
     } catch {}
-  }, [campus, academicYearId, weekStart, scopeReady]);
+  }, [campus, academicYearId, weekStart, scopeReady, replica]);
   const derived = useMemo(() => {
     try {
-      const all = resolveOccurrences(
+      const all = resolveDisplayOccurrences(
         rawData,
         datePlus(weekStart, -1),
         datePlus(weekStart, 7),
@@ -149,7 +152,7 @@ function useDataValue() {
         data: {
           ...rawData,
           sessions,
-          conflicts: detectOccurrenceConflicts(rawData, all).filter((c) =>
+          conflicts: displayConflicts(rawData, all).filter((c) =>
             c.occurrenceIds?.some((id) => ids.has(id)),
           ),
         },
@@ -163,6 +166,7 @@ function useDataValue() {
     }
   }, [rawData, weekStart, campus, academicYearId]);
   async function run(body: Record<string, unknown>) {
+    if (replica) throw new Error("The source replica is read-only and isolated from shared data.");
     if (busy.current) throw new Error("A save is already in progress.");
     if (backendStatus !== "Connected")
       throw new Error("Reconnect to shared data before saving.");
@@ -230,16 +234,29 @@ function useDataValue() {
       },
     ]);
   };
+  function activateReplica(data:AppData){
+    if(!data.demoReplica)throw new Error("Replica metadata is required.");
+    setReplica(data);setCampus("All campuses");
+    setAcademicYearId(data.academicYears![0].id);
+    setWeekStart(monday(data.demoReplica.start));
+    setNotice("Local replica active. No data has been uploaded.");
+  }
+  function exitReplica(){
+    setReplica(null);setCampus("All campuses");
+    setAcademicYearId(sharedData.academicYears?.[0]?.id||"AY-2026");
+    setWeekStart(monday(campusToday()));setNotice("");
+  }
   return {
+    replicaActive:Boolean(replica), activateReplica, exitReplica,
     rawData,
     data: derived.data,
     resolutionError: derived.resolutionError,
     backendConfig,
-    backendStatus,
-    error,
+    backendStatus: replica ? "Local" as BackendStatus : backendStatus,
+    error: replica ? "" : error,
     notice,
     setNotice,
-    canWrite: backendStatus === "Connected",
+    canWrite: !replica && backendStatus === "Connected",
     scopeReady,
     campus,
     setCampus,
@@ -247,14 +264,14 @@ function useDataValue() {
     setAcademicYearId,
     weekStart,
     setWeekStart,
-    refresh,
-    syncNow: () => refresh(),
+    refresh: () => replica ? Promise.resolve(replica) : refresh(),
+    syncNow: () => replica ? Promise.resolve(replica) : refresh(),
     mutate,
     save,
     archive,
     run,
     read: (action: string, p: Record<string, string> = {}) =>
-      readBackend(backendConfig, action, p),
+      replica ? Promise.reject(new Error("Shared actions are unavailable in the local replica.")) : readBackend(backendConfig, action, p),
   };
 }
 const Context = createContext<ReturnType<typeof useDataValue> | null>(null);

@@ -31,7 +31,7 @@ export function usageRates(t: UsageTotals) {
 }
 export function isPhysicalLocation(room: Room) {
   // The current master schema has no explicit physical/virtual flag.
-  return !/\b(online|virtual|remote)\b/i.test([room.campus, room.type, room.room].join(" "));
+  return !/\b(online|virtual|remote|external)\b/i.test([room.campus, room.type, room.room].join(" "));
 }
 const intersect = (a: Interval, b: Interval): Interval | null => {
   const start = Math.max(a.start, b.start), end = Math.min(a.end, b.end);

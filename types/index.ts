@@ -88,6 +88,12 @@ export type Module = Versioned & {
 };
 
 export type Session = {
+  sourceActivityId?: string;
+  sourceActivityType?: string;
+  sourcePublicationMarker?: string;
+  sourceScheduler?: string;
+  sourceScheduledAt?: string | null;
+  sourceChangedAt?: string | null;
   seriesId?: string;
   variantId?: string;
   source?: "Base" | "Variant";
@@ -152,6 +158,7 @@ export type SchedulingRequirement = {
 };
 
 export type AppData = {
+  demoReplica?: {sourceDate:string;rowCount:number;activityCount:number;start:string;end:string;studentEvidence:"Unavailable";capacityEvidence:"Synthetic"};
   rooms: Room[];
   lecturers: Lecturer[];
   studentGroups: StudentGroup[];
