@@ -152,6 +152,7 @@ export default function Reports() {
             >
               {[
                 "Location utilisation",
+                ...(c.replicaActive ? ["Source sessions"] : []),
                 "Timetable",
                 "Conflicts",
                 "Changes",
