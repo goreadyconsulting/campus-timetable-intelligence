@@ -69,6 +69,7 @@ export const sections: Section[] = [
     label: "More tools",
     items: [
       { href: "/import", label: "Data Import", icon: Database },
+      { href: "/demo-replica", label: "Schedule Replica", icon: Database },
       { href: "/suggestions", label: "Suggestions", icon: MessageSquareText },
       { href: "/settings", label: "Settings", icon: Settings },
     ],
