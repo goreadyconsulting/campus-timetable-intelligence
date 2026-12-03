@@ -4,6 +4,7 @@ import { DateTime } from "luxon";
 import { AppShell } from "@/components/app-shell";
 import { useCampusData } from "@/components/data-context";
 import { ClassPanel } from "@/components/class-panel";
+import { SchedulingWorkspace } from "@/components/scheduling-workspace";
 import { RecordEditor } from "@/components/record-editor";
 import { datePlus, days, monday, campusToday } from "@/lib/academic";
 import { minutes } from "@/lib/constraints";
@@ -37,6 +38,7 @@ export default function Timetable() {
     [patch, setPatch] = useState<SeriesPatch>({}),
     [q, setQ] = useState(""),
     [agenda, setAgenda] = useState(true),
+    [workspace, setWorkspace] = useState(true),
     [lecturer, setLecturer] = useState(""),
     [course, setCourse] = useState(""),
     [room, setRoom] = useState(""),
@@ -218,6 +220,12 @@ export default function Timetable() {
       title="Timetable"
       subtitle="Find a class. Select it to view details or make a change."
     >
+      <div className="mb-4 flex flex-wrap gap-2" aria-label="Scheduling modes">
+        <button className={workspace?"btn-primary":"btn-secondary"} aria-pressed={workspace} onClick={()=>setWorkspace(true)}>Scheduling workspace</button>
+        <button className={!workspace?"btn-primary":"btn-secondary"} aria-pressed={!workspace} onClick={()=>setWorkspace(false)}>Timetable calendar &amp; list</button>
+      </div>
+      {workspace && <SchedulingWorkspace/>}
+      <div hidden={workspace}>
       <section
         aria-label="Timetable controls"
         className="enterprise-card mb-5 p-4"
@@ -662,6 +670,7 @@ export default function Timetable() {
       {create && (
         <RecordEditor entity="series" onClose={() => setCreate(false)} />
       )}
+      </div>
     </AppShell>
   );
 }

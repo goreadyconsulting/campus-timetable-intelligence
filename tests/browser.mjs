@@ -126,6 +126,8 @@ await context.route("https://backend.test/**", async (r) => {
 });
 const base = "http://127.0.0.1:8765/campus-timetable-intelligence";
 await page.goto(base + "/timetable/?week=2026-10-26");
+await page.getByRole("region",{name:"Scheduling workspace"}).count();
+await page.getByRole("button",{name:"Timetable calendar & list",exact:true}).click();
 await page.getByText("Shared data connected", { exact: true }).waitFor();
 // Visible filters compose, and empty states offer a direct recovery.
 await page.getByLabel("Lecturer", { exact: true }).selectOption("L2");
@@ -144,6 +146,7 @@ await page
   .waitFor();
 // View, campus and filters survive reopening the timetable without scope parameters.
 await page.goto(base + "/timetable/?week=2026-10-26");
+await page.getByRole("button",{name:"Timetable calendar & list",exact:true}).click();
 await page.getByText("Shared data connected", { exact: true }).waitFor();
 assert.equal(
   await page
@@ -310,6 +313,7 @@ assert(await page.getByRole("dialog").isVisible());
 await page.keyboard.press("Escape");
 await page.setViewportSize({ width: 390, height: 844 });
 await page.goto(base + "/timetable/?week=2026-10-26");
+await page.getByRole("button",{name:"Timetable calendar & list",exact:true}).click();
 await page.getByText("Shared data connected", { exact: true }).waitFor();
 await page.getByRole("button", { name: "Calendar", exact: true }).click();
 await page
