@@ -3,8 +3,8 @@ import { useMemo, useState } from "react";
 import { AppShell } from "@/components/app-shell";
 import { useCampusData } from "@/components/data-context";
 import { Field, FormError } from "@/components/modal";
-import { resolveOccurrences } from "@/lib/recurrence";
-import { detectOccurrenceConflicts, minutes } from "@/lib/constraints";
+import { resolveDisplayOccurrences, displayConflicts } from "@/lib/demo-replica";
+import { minutes } from "@/lib/constraints";
 import { datePlus } from "@/lib/academic";
 import { locationUsage } from "@/lib/location-usage";
 import { LocationUsageReport, usageExport } from "@/components/location-usage-report";
@@ -26,7 +26,7 @@ export default function Reports() {
     try {
       if (from > until || until > datePlus(from, 370))
         throw new Error("Select a range of up to 370 days.");
-      const all = resolveOccurrences(c.rawData, from, until, true),
+      const all = resolveDisplayOccurrences(c.rawData, from, until, true),
         sessions = all.filter(
           (s) =>
             s.academicYearId === c.academicYearId &&
@@ -47,9 +47,12 @@ export default function Reports() {
         return { sessions, rows: usageExport(usage.rows) as Record<string, unknown>[], usage, error: "" };
       }
       let rows: Record<string, unknown>[] = timetableRows(sessions);
+      if (kind === "Source sessions") {
+        rows = sessions.map(s=>({Date:s.date,Start:s.start,End:s.end,Campus:s.campus,ActivityId:s.sourceActivityId,Activity:s.group,Subject:s.moduleName,Type:s.sourceActivityType,Size:s.enrolled,Room:s.room,Staff:s.lecturer,PublicationMarker:s.sourcePublicationMarker,Scheduler:s.sourceScheduler,WhenScheduled:s.sourceScheduledAt,LastChanged:s.sourceChangedAt}));
+      }
       if (kind === "Conflicts") {
         const ids = new Set(sessions.map((s) => s.id));
-        rows = detectOccurrenceConflicts(c.rawData, all).filter((x) =>
+        rows = displayConflicts(c.rawData, all).filter((x) =>
           x.occurrenceIds?.some((id) => ids.has(id)),
         );
       }
