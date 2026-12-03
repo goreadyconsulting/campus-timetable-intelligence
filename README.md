@@ -102,3 +102,25 @@ introduced, and no dataset is automatically installed. These fixtures are inputs
 for isolated development and load testing, not a claim of demonstrated production
 performance. The institutional profile must be profiled for bootstrap, reporting,
 conflict checks and browser responsiveness before deployment at that scale.
+
+
+## Scheduling workstation
+
+The Timetable page now opens in the scheduling workstation, with the original
+calendar/list view available alongside it. Search the current week, inspect
+student, lecturer and room timelines on a shared axis, and select teaching
+weeks to evaluate candidate positions. Candidate checks reuse the existing
+constraint engine and query indexed UTC resource intervals. Overlapping classes
+and unavailable resources are distinguished; a blank booking timeline is not
+a declaration of availability. The grid currently samples hourly start times
+and retains each occurrence's resource assignments. Scores favour minimal
+time/day changes; they are not global optimisation scores. Multi-week checks
+are informational, while a candidate for the currently selected occurrence can
+be reviewed in the existing scoped editor. All saves retain the existing
+server-side mutation/revision checks.
+
+This release adds no database migration or live data reset. Combined room
+components, demand-based teaching group generation, joint teaching, structured
+resource suitability, locks, multi-activity optimisation and formal waivers
+remain separate future domain work. The resource index is a read-side foundation,
+not proof of institutional-scale performance; benchmark independently.
