@@ -124,3 +124,21 @@ components, demand-based teaching group generation, joint teaching, structured
 resource suitability, locks, multi-activity optimisation and formal waivers
 remain separate future domain work. The resource index is a read-side foundation,
 not proof of institutional-scale performance; benchmark independently.
+
+
+### Source-shaped schedule replica
+
+The Schedule Replica page accepts a pseudonymised CTI JSON or JSON.GZ file
+with format `cti-demo-replica-v1`. Each row has 15 fields in order: campus,
+activity ID, activity alias, ISO date, local start, local end, subject alias,
+planned size, original publication marker, activity type, room alias, staff
+alias, scheduler alias, scheduled timestamp, last changed timestamp.
+Repeated source rows are retained and distinct dated occurrence IDs generated.
+The local replica stays in memory, supports timetable and reports, and cannot
+save to the shared database. The source-session report retains provenance and
+publication flags. The source does not establish student allocations, individual
+resources inside a composite field, or real capacities and availability.
+Illustrative capacities are rounded up from the largest observed group size;
+illustrative openings are 08:00–21:00 every day. Candidate suitability is
+disabled in this mode. No source dataset is bundled or stored on the server.
+Shared timetable candidate grids support 5/15/30/60 minute increments.
